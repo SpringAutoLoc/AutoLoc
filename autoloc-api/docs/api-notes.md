@@ -3,6 +3,8 @@
 Projet : AutoLoc (`autoloc-api`), Spring Boot, port 8081.
 Les neuf contrôleurs REST sont documentés avec SpringDoc / Swagger UI :
 `/api/swagger-ui.html` et `/api/v3/api-docs`.
+Une collection Postman (cas nominaux, cas 404 et cas 400) couvre les neuf
+contrôleurs.
 
 ## A. Endpoints
 
@@ -67,8 +69,18 @@ en 404 et `IllegalArgumentException` en 400.
 |---|---|---|
 | `Contrat.paiements` (côté liste) | `@JsonManagedReference("contrat-paiements")` | Composition : les paiements sont créés dans le JSON de leur contrat (`cascade = ALL`). |
 | `Paiement.contrat` (côté parent) | `@JsonBackReference("contrat-paiements")` | Évite la boucle Contrat → Paiement → Contrat (`StackOverflowError`). À la désérialisation, Jackson renseigne `paiement.contrat`, donc `id_contrat` est bien enregistré en base. |
+| `Agence.vehicules`, `Agence.employes` | `@JsonIgnore` | Listes du côté inverse (`mappedBy`) : véhicules et employés sont créés seuls et désignent leur agence par un identifiant. |
+| `Vehicule.maintenances` | `@JsonIgnore` | Liste du côté inverse : une maintenance désigne son véhicule par un identifiant. |
+| `Equipement.vehicules` | `@JsonIgnore` | Côté inverse de l'association `@ManyToMany` (le propriétaire est `Vehicule.equipements`). |
+| `Client.reservations` | `@JsonIgnore` | Liste du côté inverse : une réservation désigne son client par un identifiant. |
+| `Reservation.contrat` | `@JsonIgnore` | Côté inverse du `@OneToOne` (le propriétaire est `Contrat.reservation`). |
 
-Les deux annotations portent le même nom (`contrat-paiements`).
+Les deux annotations de la paire Contrat / Paiement portent le même nom
+(`contrat-paiements`). Les attributs propriétaires (par exemple
+`Vehicule.agence`, `Employe.agence`, `Reservation.client`) ne reçoivent
+aucune annotation. `@JsonBackReference` n'est volontairement pas utilisé sur
+`Reservation.client` : la propriété serait ignorée à la lecture et le POST
+créerait une réservation sans client.
 
 **Différence entre `@JsonBackReference` et `@JsonIgnore`** :
 
@@ -77,18 +89,36 @@ Les deux annotations portent le même nom (`contrat-paiements`).
   quand l'enfant est créé dans le JSON de son parent.
 - `@JsonIgnore` ignore simplement la propriété, dans les deux sens. Elle
   convient quand l'enfant est créé seul et désigne son parent par un
-  identifiant (ex. `{ "agence": { "id": 1 } }`).
+  identifiant (ex. `{ "agence": { "idAgence": 1 } }`).
 
 ## C. Postman et Swagger
 
 **Postman** sert à tester l'API : les requêtes sont rejouables et les
 réponses vérifiées par des scripts (`pm.test`).
-Exemple rencontré : `GET /api/contrats/9999` a d'abord renvoyé un 500 au lieu
-du 404 attendu. La trace montrait que `ResourceNotFoundException` n'était pas
-interceptée : le `GlobalExceptionHandler` manquait. Après son ajout, la même
-requête a renvoyé un 404 avec un corps JSON (statut, message, horodatage).
-Autre exemple : le scénario de cascade (POST d'un contrat avec ses
-paiements, puis `GET /api/paiements`).
+
+La collection « AutoLoc » contient un dossier par entité. Chaque dossier
+comprend la liste, la création (l'identifiant créé est mémorisé dans une
+variable d'environnement), la consultation, la modification, la
+suppression, un cas 404 (identifiant 9999) et au moins un cas 400 (par
+exemple création avec un identifiant fourni). Le dossier Contrats contient
+aussi le scénario de cascade (création d'un contrat avec ses paiements, puis
+`GET /api/paiements`) et le dossier Paiements une requête `POST` refusée
+(405). L'environnement « local » définit la variable `baseUrl`.
+
+Exemples rencontrés pendant les tests :
+
+- `GET /api/contrats/9999` a d'abord renvoyé un 500 au lieu du 404 attendu.
+  La trace montrait que `ResourceNotFoundException` n'était pas interceptée :
+  le `GlobalExceptionHandler` manquait. Après son ajout, la même requête a
+  renvoyé un 404 avec un corps JSON (statut, message, horodatage).
+- La création d'un véhicule a renvoyé un 500 (`foreign key constraint
+  fails`) : la variable `agenceId` pointait vers une agence supprimée
+  auparavant. Il fallait recréer une agence avant de relancer la requête.
+- La création d'une maintenance a renvoyé un 500 (`Detached entity passed to
+  persist: Vehicule`). L'association `Maintenance.vehicule` portait
+  `cascade = CascadeType.PERSIST` : Hibernate tentait de recréer un véhicule
+  déjà existant. Correction : retrait du cascade, car une maintenance ne fait
+  que référencer un véhicule.
 
 **Swagger UI** sert à documenter et explorer l'API : la description est
 générée à partir des contrôleurs et reste synchronisée avec le code.
@@ -111,15 +141,14 @@ dans 10 fichiers.
 - **Règle** : `java:S1710` (« Remove the 'ApiResponses' wrapper from this
   annotation group »).
 - **Fichier concerné** : `ContratController`, 4 occurrences (méthodes
-  `findById`, `create`, `update` et `deleteById`). Les autres contrôleurs
-  ont été annotés directement sans l'enveloppe.
+  `findById`, `create`, `update` et `deleteById`), puis `PaiementController`.
+  Les autres contrôleurs ont été annotés directement sans l'enveloppe.
 - **Explication** : depuis Java 8, une annotation répétable comme
   `@ApiResponse` peut être placée plusieurs fois sur la même méthode sans
   conteneur. L'enveloppe `@ApiResponses({ ... })` alourdit le code sans rien
   apporter.
-- **Correction** : suppression de l'enveloppe et de l'import
-  `io.swagger.v3.oas.annotations.responses.ApiResponses`, puis empilement
-  des annotations `@ApiResponse`.
+- **Correction** : suppression de l'enveloppe, puis empilement des
+  annotations `@ApiResponse`.
 
 Avant :
 
@@ -140,7 +169,20 @@ Après :
 - **Vérification** : après relance de l'analyse, les anomalies `S1710` ont
   disparu et Swagger UI affiche les mêmes réponses documentées.
 
-### Anomalie 2 : entité persistante exposée (non corrigée, volontaire)
+### Anomalie 2 : import inutilisé après la correction précédente (corrigée)
+
+- **Règle** : `java:S1128` (« Unnecessary imports should be removed »).
+- **Fichier concerné** : `PaiementController`, ligne 6 :
+  `import io.swagger.v3.oas.annotations.responses.ApiResponses;`.
+- **Explication** : après suppression de l'enveloppe `@ApiResponses`
+  (anomalie 1), l'import n'était plus utilisé. Un import inutile alourdit le
+  fichier et peut tromper le lecteur sur les dépendances réelles de la
+  classe.
+- **Correction** : suppression de la ligne d'import.
+- **Vérification** : la nouvelle analyse n'affiche plus cette anomalie pour
+  `PaiementController`.
+
+### Anomalie 3 : entité persistante exposée (non corrigée, volontaire)
 
 - **Règle** : `java:S4684` (« Replace this persistent entity with a simple
   POJO or DTO object »).
@@ -148,8 +190,8 @@ Après :
   renvoient directement des entités JPA).
 - **Explication** : l'exposition directe des entités couple l'API au schéma
   de la base, expose des champs internes et impose des annotations Jackson
-  (`@JsonManagedReference`, `@JsonBackReference`) pour éviter les boucles de
-  sérialisation entre `Contrat` et `Paiement`.
+  (`@JsonManagedReference`, `@JsonBackReference`, `@JsonIgnore`) pour éviter
+  les boucles de sérialisation.
 - **Correction prévue** : introduire des DTO et la validation dans le
   package `web.dto` (Chapitre 10). Ce choix est provisoire et assumé dans
   l'énoncé de l'Atelier 5.
@@ -196,6 +238,6 @@ dès que l'entité change. Les DTO résolvent ces problèmes.
 le JSON de leur contrat, donc la liste doit être sérialisée et la paire
 `@JsonManagedReference` / `@JsonBackReference` permet de renseigner le contrat
 de chaque paiement. Pour `Agence.vehicules`, le véhicule est créé seul et
-désigne son agence par un identifiant (`{ "agence": {"id": 1} }`) : la liste
-côté inverse est simplement ignorée avec `@JsonIgnore`, et l'attribut
-propriétaire n'a aucune annotation.
+désigne son agence par un identifiant (`{ "agence": { "idAgence": 1 } }`) :
+la liste côté inverse est simplement ignorée avec `@JsonIgnore`, et
+l'attribut propriétaire n'a aucune annotation.
