@@ -4,12 +4,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.service.IAgenceService;
+import tn.esprit.autoloc.web.dto.AgenceRequest;
+import tn.esprit.autoloc.web.dto.AgenceResponse;
 
 @Tag(name = "Agences", description = "Gestion des agences de location")
 @RestController
@@ -21,17 +23,17 @@ public class AgenceController {
 
     @Operation(summary = "Créer une agence")
     @ApiResponse(responseCode = "201", description = "Agence créée")
-    @ApiResponse(responseCode = "400", description = "Données invalides (ex. nom vide, identifiant fourni)")
+    @ApiResponse(responseCode = "400", description = "Données invalides (champ obligatoire vide, taille dépassée)")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Agence create(@RequestBody Agence agence) {
-        return agenceService.create(agence);
+    public AgenceResponse create(@Valid @RequestBody AgenceRequest request) {
+        return agenceService.create(request);
     }
 
     @Operation(summary = "Lister les agences")
     @ApiResponse(responseCode = "200", description = "Liste des agences")
     @GetMapping
-    public List<Agence> findAll() {
+    public List<AgenceResponse> findAll() {
         return agenceService.findAll();
     }
 
@@ -39,7 +41,7 @@ public class AgenceController {
     @ApiResponse(responseCode = "200", description = "Agence trouvée")
     @ApiResponse(responseCode = "404", description = "Agence introuvable")
     @GetMapping("/{id}")
-    public Agence findById(@Parameter(description = "Identifiant de l'agence") @PathVariable Long id) {
+    public AgenceResponse findById(@Parameter(description = "Identifiant de l'agence") @PathVariable Long id) {
         return agenceService.findById(id);
     }
 
@@ -48,9 +50,9 @@ public class AgenceController {
     @ApiResponse(responseCode = "404", description = "Agence introuvable")
     @ApiResponse(responseCode = "400", description = "Données invalides")
     @PutMapping("/{id}")
-    public Agence update(@Parameter(description = "Identifiant de l'agence") @PathVariable Long id,
-                         @RequestBody Agence agence) {
-        return agenceService.update(id, agence);
+    public AgenceResponse update(@Parameter(description = "Identifiant de l'agence") @PathVariable Long id,
+                                 @Valid @RequestBody AgenceRequest request) {
+        return agenceService.update(id, request);
     }
 
     @Operation(summary = "Supprimer une agence")

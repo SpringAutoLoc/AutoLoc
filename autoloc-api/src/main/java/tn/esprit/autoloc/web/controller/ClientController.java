@@ -4,12 +4,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.autoloc.domain.Client;
 import tn.esprit.autoloc.service.IClientService;
+import tn.esprit.autoloc.web.dto.ClientRequest;
+import tn.esprit.autoloc.web.dto.ClientResponse;
 
 @Tag(name = "Clients", description = "Gestion des clients")
 @RestController
@@ -21,17 +23,17 @@ public class ClientController {
 
     @Operation(summary = "Créer un client")
     @ApiResponse(responseCode = "201", description = "Client créé")
-    @ApiResponse(responseCode = "400", description = "Données invalides (ex. attribut d'identification vide)")
+    @ApiResponse(responseCode = "400", description = "Données invalides")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Client create(@RequestBody Client client) {
-        return clientService.create(client);
+    public ClientResponse create(@Valid @RequestBody ClientRequest request) {
+        return clientService.create(request);
     }
 
     @Operation(summary = "Lister les clients")
     @ApiResponse(responseCode = "200", description = "Liste des clients")
     @GetMapping
-    public List<Client> findAll() {
+    public List<ClientResponse> findAll() {
         return clientService.findAll();
     }
 
@@ -39,7 +41,7 @@ public class ClientController {
     @ApiResponse(responseCode = "200", description = "Client trouvé")
     @ApiResponse(responseCode = "404", description = "Client introuvable")
     @GetMapping("/{id}")
-    public Client findById(@Parameter(description = "Identifiant du client") @PathVariable Long id) {
+    public ClientResponse findById(@Parameter(description = "Identifiant du client") @PathVariable Long id) {
         return clientService.findById(id);
     }
 
@@ -48,9 +50,9 @@ public class ClientController {
     @ApiResponse(responseCode = "404", description = "Client introuvable")
     @ApiResponse(responseCode = "400", description = "Données invalides")
     @PutMapping("/{id}")
-    public Client update(@Parameter(description = "Identifiant du client") @PathVariable Long id,
-                         @RequestBody Client client) {
-        return clientService.update(id, client);
+    public ClientResponse update(@Parameter(description = "Identifiant du client") @PathVariable Long id,
+                                 @Valid @RequestBody ClientRequest request) {
+        return clientService.update(id, request);
     }
 
     @Operation(summary = "Supprimer un client")

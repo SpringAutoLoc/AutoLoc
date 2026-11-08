@@ -3,45 +3,48 @@ package tn.esprit.autoloc.service;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.domain.Employe;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
+import tn.esprit.autoloc.mapper.EmployeMapper;
+import tn.esprit.autoloc.repository.IAgenceRepository;
 import tn.esprit.autoloc.repository.IEmployeRepository;
+import tn.esprit.autoloc.web.dto.EmployeRequest;
+import tn.esprit.autoloc.web.dto.EmployeResponse;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class EmployeServiceImpl implements IEmployeService {
 
     private final IEmployeRepository employeRepository;
+    private final IAgenceRepository agenceRepository;
+    private final EmployeMapper employeMapper;
 
     @Override
-    public Employe create(Employe employe) {
-        if (employe.getIdEmploye() != null) {
-            throw new IllegalArgumentException(
-                    "L'identifiant est généré : il ne doit pas être fourni à la création (Employe)");
-        }
-        verifier(employe);
-        return employeRepository.save(employe);
+    public EmployeResponse create(EmployeRequest request) {
+        Agence agence = chargerAgence(request.agenceId());
+        Employe employe = employeMapper.toEntity(request, agence);
+        return employeMapper.toResponse(employeRepository.save(employe));
     }
 
     @Override
-    public Employe findById(Long id) {
-        return employeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Employe", id));
+    public EmployeResponse findById(Long id) {
+        return employeMapper.toResponse(chargerOuEchouer(id));
     }
 
     @Override
-    public List<Employe> findAll() {
-        return employeRepository.findAll();
+    public List<EmployeResponse> findAll() {
+        return employeRepository.findAll().stream().map(employeMapper::toResponse).toList();
     }
 
     @Override
-    public Employe update(Long id, Employe employe) {
-        Employe existant = findById(id);
-        verifier(employe);
-        existant.setNom(employe.getNom());
-        existant.setPrenom(employe.getPrenom());
-        existant.setRole(employe.getRole());
-        return employeRepository.save(existant);
+    public EmployeResponse update(Long id, EmployeRequest request) {
+        Employe existant = chargerOuEchouer(id);
+        Agence agence = chargerAgence(request.agenceId());
+        employeMapper.updateEntity(existant, request, agence);
+        return employeMapper.toResponse(employeRepository.save(existant));
     }
 
     @Override
@@ -52,16 +55,13 @@ public class EmployeServiceImpl implements IEmployeService {
         employeRepository.deleteById(id);
     }
 
-    private void verifier(Employe employe) {
-        if (estVide(employe.getNom()) || estVide(employe.getPrenom())) {
-            throw new IllegalArgumentException("Le nom et le prénom de l'employé sont obligatoires");
-        }
-        if (employe.getRole() == null) {
-            throw new IllegalArgumentException("Le rôle de l'employé est obligatoire");
-        }
+    private Employe chargerOuEchouer(Long id) {
+        return employeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Employe", id));
     }
 
-    private static boolean estVide(String valeur) {
-        return valeur == null || valeur.isBlank();
+    private Agence chargerAgence(Long agenceId) {
+        return agenceRepository.findById(agenceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Agence", agenceId));
     }
 }

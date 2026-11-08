@@ -5,44 +5,41 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
+import tn.esprit.autoloc.mapper.AgenceMapper;
 import tn.esprit.autoloc.repository.IAgenceRepository;
+import tn.esprit.autoloc.web.dto.AgenceRequest;
+import tn.esprit.autoloc.web.dto.AgenceResponse;
 
 @Service
 @RequiredArgsConstructor
 public class AgenceServiceImpl implements IAgenceService {
 
     private final IAgenceRepository agenceRepository;
+    private final AgenceMapper agenceMapper;
 
     @Override
-    public Agence create(Agence agence) {
-        if (agence.getIdAgence() != null) {
-            throw new IllegalArgumentException(
-                    "L'identifiant est généré : il ne doit pas être fourni à la création (Agence)");
-        }
-        verifier(agence);
-        return agenceRepository.save(agence);
+    public AgenceResponse create(AgenceRequest request) {
+        Agence agence = agenceMapper.toEntity(request);
+        return agenceMapper.toResponse(agenceRepository.save(agence));
     }
 
     @Override
-    public Agence findById(Long id) {
-        return agenceRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Agence", id));
+    public AgenceResponse findById(Long id) {
+        return agenceMapper.toResponse(chargerOuEchouer(id));
     }
 
     @Override
-    public List<Agence> findAll() {
-        return agenceRepository.findAll();
+    public List<AgenceResponse> findAll() {
+        return agenceRepository.findAll().stream()
+                .map(agenceMapper::toResponse)
+                .toList();
     }
 
     @Override
-    public Agence update(Long id, Agence agence) {
-        Agence existant = findById(id);
-        verifier(agence);
-        existant.setNom(agence.getNom());
-        existant.setVille(agence.getVille());
-        existant.setAdresse(agence.getAdresse());
-        existant.setTelephone(agence.getTelephone());
-        return agenceRepository.save(existant);
+    public AgenceResponse update(Long id, AgenceRequest request) {
+        Agence existante = chargerOuEchouer(id);
+        agenceMapper.updateEntity(existante, request);
+        return agenceMapper.toResponse(agenceRepository.save(existante));
     }
 
     @Override
@@ -53,16 +50,8 @@ public class AgenceServiceImpl implements IAgenceService {
         agenceRepository.deleteById(id);
     }
 
-    private void verifier(Agence agence) {
-        if (estVide(agence.getNom())) {
-            throw new IllegalArgumentException("Le nom de l'agence est obligatoire");
-        }
-        if (estVide(agence.getVille())) {
-            throw new IllegalArgumentException("La ville de l'agence est obligatoire");
-        }
-    }
-
-    private static boolean estVide(String valeur) {
-        return valeur == null || valeur.isBlank();
+    private Agence chargerOuEchouer(Long id) {
+        return agenceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Agence", id));
     }
 }
