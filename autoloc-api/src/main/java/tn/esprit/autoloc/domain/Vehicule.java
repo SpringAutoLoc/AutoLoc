@@ -53,6 +53,10 @@ public class Vehicule {
     )
     private List<Equipement> equipements = new ArrayList<>();
 
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "vehicule", fetch = FetchType.LAZY)
+    private List<Reservation> reservations = new ArrayList<>();
     @JsonIgnore
     @OneToMany(mappedBy = "vehicule", fetch = FetchType.LAZY)
     private List<Maintenance> maintenances = new ArrayList<>();

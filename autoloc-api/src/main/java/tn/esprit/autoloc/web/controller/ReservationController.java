@@ -5,8 +5,11 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.autoloc.service.IReservationService;
@@ -63,5 +66,16 @@ public class ReservationController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteById(@Parameter(description = "Identifiant de la réservation") @PathVariable Long id) {
         reservationService.deleteById(id);
+    }
+    @Operation(summary = "Réservations d'un client pour un véhicule, dateFin entre deux dates (dateFin décroissante)")
+    @ApiResponse(responseCode = "200", description = "Liste des réservations")
+    @ApiResponse(responseCode = "404", description = "Client ou véhicule introuvable")
+    @GetMapping("/recherche")
+    public List<ReservationResponse> rechercher(
+            @RequestParam Long idClient,
+            @RequestParam Long idVehicule,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
+        return reservationService.rechercher(idClient, idVehicule, debut, fin);
     }
 }

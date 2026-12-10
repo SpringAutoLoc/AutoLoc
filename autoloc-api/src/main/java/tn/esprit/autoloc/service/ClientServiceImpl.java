@@ -2,6 +2,7 @@ package tn.esprit.autoloc.service;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.autoloc.domain.Client;
@@ -10,6 +11,7 @@ import tn.esprit.autoloc.mapper.ClientMapper;
 import tn.esprit.autoloc.repository.IClientRepository;
 import tn.esprit.autoloc.web.dto.ClientRequest;
 import tn.esprit.autoloc.web.dto.ClientResponse;
+import tn.esprit.autoloc.web.dto.TopClientResponse;
 
 @Service
 @RequiredArgsConstructor
@@ -53,5 +55,9 @@ public class ClientServiceImpl implements IClientService {
     private Client chargerOuEchouer(Long id) {
         return clientRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Client", id));
+    }
+    @Override
+    public List<TopClientResponse> findTop5ParReservations() {
+        return clientRepository.findTopClients(PageRequest.of(0, 5));
     }
 }

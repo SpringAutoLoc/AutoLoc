@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import tn.esprit.autoloc.service.IClientService;
 import tn.esprit.autoloc.web.dto.ClientRequest;
 import tn.esprit.autoloc.web.dto.ClientResponse;
+import tn.esprit.autoloc.web.dto.TopClientResponse;
 
 @Tag(name = "Clients", description = "Gestion des clients")
 @RestController
@@ -62,5 +63,11 @@ public class ClientController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteById(@Parameter(description = "Identifiant du client") @PathVariable Long id) {
         clientService.deleteById(id);
+    }
+    @Operation(summary = "Top 5 des clients par nombre de réservations")
+    @ApiResponse(responseCode = "200", description = "Les 5 clients les plus actifs")
+    @GetMapping("/top-reservations")
+    public List<TopClientResponse> top5() {
+        return clientService.findTop5ParReservations();
     }
 }
